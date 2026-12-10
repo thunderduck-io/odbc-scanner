@@ -64,3 +64,15 @@ ODBC connections cannot be opened when external access is disabled (enable_exter
 
 statement ok
 SELECT odbc_close(getvariable('conn'))
+
+# Thunderduck fork: `odbc_allow_locked_access` (default false) admits ODBC
+# connections while external access is off -- the state the engine lock
+# establishes. The lock sets it only for sessions that attach an ODBC catalog.
+statement ok
+SET odbc_allow_locked_access = true
+
+statement ok
+SET VARIABLE conn2 = odbc_connect('${ODBC_CONN_STRING}')
+
+statement ok
+SELECT odbc_close(getvariable('conn2'))

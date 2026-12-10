@@ -193,10 +193,20 @@ void OdbcConnection::VerifyExternalAccess(Context &context) {
 		// the setting is unavailable - do not block
 		return;
 	}
-	if (!opt->value.Get<bool>()) {
-		throw ScannerException(
-		    "ODBC connections cannot be opened when external access is disabled (enable_external_access)");
+	if (opt->value.Get<bool>()) {
+		return;
 	}
+	// Thunderduck fork: the engine lock turns external access off, and the
+	// driver manager reaches the server outside DuckDB's file system, so the
+	// lock's allow-list never covered ODBC. `odbc_allow_locked_access` (default
+	// false, registered in odbc_scanner.cpp) admits exactly that case; the lock
+	// sets it only for sessions that attach an ODBC catalog.
+	auto allowed = context.GetConfig().TryGetOption("odbc_allow_locked_access");
+	if (allowed.has_value() && !allowed->value.IsNull() && allowed->value.Get<bool>()) {
+		return;
+	}
+	throw ScannerException(
+	    "ODBC connections cannot be opened when external access is disabled (enable_external_access)");
 }
 
 ExtractedConnection OdbcConnection::ExtractOrOpen(const std::string &function_name, const Value *conn_id_or_str_val) {
